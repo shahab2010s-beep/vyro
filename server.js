@@ -433,7 +433,8 @@ function toPg(sql) {
 async function connectSqlite() {
     let Database;
     try {
-        Database = require('better-sqlite3');
+        const sqliteModule = 'better-sqlite3';
+            Database = require(sqliteModule);
     } catch (error) {
         throw new Error(
             'DATABASE_URL غير موجود، ومكتبة better-sqlite3 مش متسطّبة. للتشغيل المحلي: npm install better-sqlite3'
@@ -456,7 +457,7 @@ async function connectPostgres() {
     pool = new Pool({
         connectionString: process.env.DATABASE_URL,
         ssl: needsSsl ? { rejectUnauthorized: false } : false,
-        max: Number(process.env.PGPOOL || 5),
+        max: Number(process.env.PGPOOL || (process.env.NETLIFY ? 1 : 5)),
     });
     await pool.query('SELECT 1');
     await pool.query(SCHEMA_POSTGRES);
@@ -2013,9 +2014,27 @@ return router;
 })();
 
 const app = express();
+
+// تهيئة قاعدة البيانات مرة واحدة قبل أول طلب.
+// على Vercel كل نسخة (function) بتبدأ من الصفر، فالتهيئة بتحصل عند أول طلب.
+let readyPromise = null;
+function ready() {
+    if (!readyPromise) {
+        readyPromise = (async () => {
+            await db.init();
+            await auth.ensureAdmin();
+        })();
+    }
+    return readyPromise;
+}
+
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
+
+app.use((req, res, next) => {
+    ready().then(() => next()).catch(next);
+});
 
 app.use(express.urlencoded({ extended: false, limit: '128kb' }));
 app.use(express.json({ limit: '128kb' }));
@@ -2120,8 +2139,7 @@ app.use((error, req, res, next) => {
 });
 
 async function main() {
-    await db.init();
-    await auth.ensureAdmin();
+    await ready();
     const port = Number(process.env.PORT || 3000);
     const server = app.listen(port, '0.0.0.0', () => {
         console.log(`[vyro] listening on http://localhost:${port}`);
@@ -2141,7 +2159,13 @@ async function main() {
     process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-main().catch((error) => {
-    console.error('[vyro] failed to start:', error.message);
-    process.exit(1);
-});
+// تشغيل محلي أو على VPS: node server.js
+// على Vercel: الملف بيتصدّر كتطبيق Express وبيتنادى من غير listen.
+if (require.main === module) {
+    main().catch((error) => {
+        console.error('[vyro] failed to start:', error.message);
+        process.exit(1);
+    });
+}
+
+module.exports = app;

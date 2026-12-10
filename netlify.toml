@@ -1,0 +1,20 @@
+# إعدادات Netlify — VYRO
+
+[build]
+  # مفيش واجهة بتتبني، الأمر ده بس بيخلّي Netlify يبني الـ Functions.
+  command = "echo Building Functions"
+  publish = "public"
+  # لازم يتحدد هنا وفي [functions] — من غيره بعض المشاريع بترجع 404.
+  functions = "netlify/functions"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["express", "pg", "ejs", "bcryptjs", "dotenv", "serverless-http"]
+
+# كل مسار بيروح للدالة، مش /api بس.
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/app/:splat"
+  status = 200
+  force = true
