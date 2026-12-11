@@ -1,1 +1,17 @@
+# إعدادات Netlify — VYRO
 
+[build]
+  command = "sed -i \"s|^const TZ = .*|const TZ = 'Africa/Cairo';|\" server.js && echo Building Functions"
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["express", "pg", "ejs", "bcryptjs", "dotenv", "serverless-http"]
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/app/:splat"
+  status = 200
+  force = true
