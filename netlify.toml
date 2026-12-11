@@ -1,7 +1,5 @@
-# إعدادات Netlify — VYRO
-
 [build]
-  command = "sed -i \"s|^const TZ = .*|const TZ = 'Africa/Cairo';|\" server.js && echo Building Functions"
+  command = "sed -i \"s|^const TZ = .*|const TZ = 'Africa/Cairo';|\" server.js && sed -i s@fonts.googleapis.com/css2@fonts.googleapis.invalid/css2@g server.js && echo Building Functions"
   publish = "public"
   functions = "netlify/functions"
 
